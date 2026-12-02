@@ -361,7 +361,9 @@ static void build_packet(udp_packet_t *packet, const config_t *config) {
     uint8_t normal = 0;
     for (uint8_t i = 0; i < NUM_ELECTRODES; i++) if (config->channel_mode[i] == CONFIG_CHANNEL_NORMAL) normal |= (1 << i);
     packet->loff_p &= normal;
-    packet->loff_n &= normal;
+    // With common reference LOFF_SENSN is 0 (see ads1299_send_config), but
+    // the ADS1299 still reports N-side comparator bits: drop them.
+    packet->loff_n &= config->common_reference ? 0x00 : normal;
     if (packet->num_elec_samp > 0) {
       contact_bad = (packet->loff_p | packet->loff_n) != 0;
     }
@@ -435,6 +437,21 @@ static void write_sd_records(const config_t *config) {
   } while (packet.num_elec_samp == UDP_ELEC_BUFF_SIZE);
 }
 
+/*
+ * Sets the LED only while meas_bit is still set. task_write may be finishing
+ * an iteration after "stop" or the mode switch has already set the idle
+ * colour, and would otherwise overwrite it with a stale streaming colour.
+ * Holding mode_mutex makes the check and the write atomic with respect to
+ * those transitions, which all run with mode_mutex held.
+ */
+static void led_set_if_measuring(EventBits_t meas_bit, const ws2812_color_t *color) {
+  xSemaphoreTake(mode_mutex, portMAX_DELAY);
+  if (xEventGroupGetBits(event_group) & meas_bit) {
+    led_set(color);
+  }
+  xSemaphoreGive(mode_mutex);
+}
+
 void task_write(void *args) {
   ESP_LOGI(TAG, "sizeof(udp_packet_t) = %u", (unsigned) sizeof(udp_packet_t));
 
@@ -459,10 +476,10 @@ void task_write(void *args) {
       if (recording) {
         TickType_t now = xTaskGetTickCount();
         if (synced) {
-          led_set(contact_bad ? &LED_YELLOW : &LED_BLUE);
+          led_set_if_measuring(EVENT_BIT_OFFLINE_MEAS, contact_bad ? &LED_YELLOW : &LED_BLUE);
           led_flash_until = now + pdMS_TO_TICKS(100);
         } else if ((int32_t)(now - led_flash_until) > 0) {
-          led_set(&LED_OFF);
+          led_set_if_measuring(EVENT_BIT_OFFLINE_MEAS, &LED_OFF);
         }
       }
       vTaskDelay(pdMS_TO_TICKS(30));
@@ -474,7 +491,7 @@ void task_write(void *args) {
         build_packet(&packet, config);
         wifi_udp_send_packet(&packet);
       } while (packet.num_elec_samp == UDP_ELEC_BUFF_SIZE);
-      led_set(contact_bad ? &LED_YELLOW : &LED_CYAN);
+      led_set_if_measuring(EVENT_BIT_ONLINE_MEAS, contact_bad ? &LED_YELLOW : &LED_CYAN);
       vTaskDelay(pdMS_TO_TICKS(30));
     }
   }

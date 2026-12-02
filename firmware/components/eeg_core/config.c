@@ -12,7 +12,7 @@
 
 // Bump whenever config_t changes meaning: a stored blob with another version
 // is discarded (a size check alone misses fields added into padding).
-#define CONFIG_STORAGE_VERSION 2
+#define CONFIG_STORAGE_VERSION 3
 
 static config_t config = {0};
 static config_listener_t listener = NULL;
@@ -48,14 +48,23 @@ void config_init(void)
     log_config(&config);
 }
 
+// Defaults for a fresh board (or after a CONFIG_STORAGE_VERSION bump):
+// 5-channel montage of docs/img/montage.png. F7/F8/O1/O2/CPz on J1 pins
+// 1/3/5/7/9 (IN1P..IN5P), REF Fp2 on SRB1 (J1 pin 17), BIAS Fp1 (pin 18),
+// lead-off detection on, CH6-8 powered down.
 void default_config(config_t *conf) {
   conf->sample_rate = CONFIG_SAMPLERATE_250;
-  conf->common_reference = false;
-  conf->lead_off = false;
+  conf->common_reference = true;
+  conf->lead_off = true;
 
   for (uint8_t i = 0; i < FREEEEG_NUM_CHANNELS; i++) {
-    conf->channel_mode[i] = CONFIG_CHANNEL_SHORTED;
-    conf->gain[i] = CONFIG_GAIN_1;
+    if (i < 5) {
+      conf->channel_mode[i] = CONFIG_CHANNEL_NORMAL;
+      conf->gain[i] = CONFIG_GAIN_24;
+    } else {
+      conf->channel_mode[i] = CONFIG_CHANNEL_PWRDWN;
+      conf->gain[i] = CONFIG_GAIN_1;
+    }
   }
 }
 

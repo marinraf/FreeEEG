@@ -268,16 +268,15 @@ void ads1299_send_config(const ads1299_config_t* conf) {
   //  6 nA through a ~1 MOhm dry contact is only a few mV of DC offset, far
   //  below the +-187 mV range at gain 24, and the comparator trips when an
   //  open input is pulled to the rail.
-  //  With SRB1 all negative inputs are the same node, so sensing the negative
-  //  side of a single channel is enough to check the reference electrode.
+  //  With common reference the negative side is not sensed: on this board the
+  //  REF electrode reaches SRB1 through the U4 buffer, and the N-side
+  //  comparator reported REF off even with every electrode shorted together
+  //  (tested 2026-11-20), so its flag is meaningless. A detached REF shows up
+  //  instead as every active channel saturating at once.
   uint8_t loff_sensp = 0, loff_sensn = 0;
   if (conf->lead_off) {
     loff_sensp = bias_mask;
-    if (conf->comm_ref) {
-      loff_sensn = bias_mask & (~bias_mask + 1);  // lowest active channel only
-    } else {
-      loff_sensn = bias_mask;
-    }
+    loff_sensn = conf->comm_ref ? 0x00 : bias_mask;
   }
   ads1299_write_reg(ADS1299_REG_LOFF, 0x00);
   ads1299_write_reg(ADS1299_REG_LOFF_FLIP, 0x00);
