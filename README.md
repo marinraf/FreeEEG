@@ -141,6 +141,14 @@ This folder may include:
 
 The current PCB revision is an engineering prototype. Before manufacturing or using the board, review the schematic, layout, footprints, and known issues.
 
+## Usage Guide
+
+Step-by-step instructions for mounting the electrodes, configuring the board, checking electrode contact, viewing the signal and recording are in [docs/](docs/README.md).
+
+![Default montage](docs/img/montage.png)
+
+The firmware's default configuration matches this montage: Fp1 BIAS (J1 pin 18), Fp2 REF (pin 17), F7/F8/O1/O2/CPz on CH1–CH5 (pins 1/3/5/7/9). Use the board only on battery while electrodes are on a person, and never connect GND to the body.
+
 ## Current Prototype Status
 
 The current version should be considered a functional engineering prototype. Several subsystems have been validated, including ADS1299 communication, EEG acquisition using the evaluation platform, WiFi access point creation, UDP transmission, HTTP configuration, and Python packet decoding.

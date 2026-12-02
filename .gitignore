@@ -56,3 +56,6 @@ Firmware/build
 
 # NixOS
 *.nix
+
+# Python virtual environments (docs/4-signal-check.md creates client/.venv)
+.venv/
